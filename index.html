@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kubernetes CKAD Core Quiz</title>
+<meta name="description" content="Multiple-choice quiz on the Kubernetes application basics the CKAD exam covers: Pods, Deployments and rollouts, ConfigMaps and Secrets, probes, resources, Services, Jobs and troubleshooting.">
+<script>try { const t = localStorage.getItem('k8s-quiz-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+<main>
+<nav class="quizzes" id="quizzes" aria-label="Quizzes"></nav>
+<h1>CKAD core: a quiz</h1>
+<p class="lede">How an application runs on Kubernetes, from a Pod to a rolled-out, probed and reachable Deployment, in 8 topics and 25 questions. The wrong answers are common misconceptions, and each one explains why it's wrong. Your first pick counts.</p>
+
+<section class="setup">
+	<div class="part">
+		<h2>The scenario</h2>
+		<p>You're deploying a small web app, <strong>reports</strong>, to a cluster. It serves HTTP on port 8080 and needs a database URL and a password.</p>
+		<dl class="cast">
+			<dt>Namespace</dt><dd><code>shop</code>, where everything below lives.</dd>
+			<dt>Deployment</dt><dd><code>reports</code>: 3 replicas of the image <code>registry.example/reports:1.2</code>.</dd>
+			<dt>Service</dt><dd><code>reports</code>: sends traffic on port 80 to the Pods' port 8080.</dd>
+			<dt>CronJob</dt><dd><code>reports-cleanup</code>: deletes old reports every night at 02:00.</dd>
+		</dl>
+		<ul class="facts">
+			<li>You only ever describe the <strong>desired state</strong>. Controllers keep comparing it with what runs and fix the difference.</li>
+			<li>Labels tie things together: a Deployment finds its Pods, and a Service its endpoints, by <strong>label selector</strong>, not by name.</li>
+		</ul>
+	</div>
+	<div class="part">
+		<h3>The Deployment</h3>
+		<pre class="tok">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reports
+  namespace: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: reports }
+  template:
+    metadata:
+      labels: { app: reports }
+    spec:
+      containers:
+      - name: app
+        image: registry.example/reports:1.2
+        ports: [{ containerPort: 8080 }]
+        envFrom: [{ configMapRef: { name: reports-config } }]
+        env:
+        - name: DB_PASSWORD
+          valueFrom: { secretKeyRef: { name: reports-db, key: password } }
+        resources:
+          requests: { cpu: 250m, memory: 256Mi }
+          limits: { memory: 512Mi }
+        readinessProbe: { httpGet: { path: /ready, port: 8080 } }
+        livenessProbe: { httpGet: { path: /healthz, port: 8080 }, periodSeconds: 10 }</pre>
+		<p class="cap">The questions refer back to this manifest. <code>250m</code> is a quarter of a CPU core; <code>Mi</code> is mebibytes.</p>
+	</div>
+</section>
+
+<div class="score" aria-live="polite">
+	<span id="progress">0 / 25 answered</span>
+	<div class="bar" aria-hidden="true"><span id="b-good" style="background:var(--good)"></span><span id="b-miss" style="background:var(--miss)"></span></div>
+	<span class="pill good" id="n-good">0 right</span>
+	<span class="pill miss" id="n-miss">0 wrong</span>
+	<button id="reset" class="ctl" type="button">Reset</button>
+</div>
+
+<div id="topics"></div>
+
+<footer>
+	References: <a href="https://kubernetes.io/docs/concepts/workloads/pods/">Pods</a>,
+	<a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Deployments</a>,
+	<a href="https://kubernetes.io/docs/concepts/configuration/configmap/">ConfigMaps</a>,
+	<a href="https://kubernetes.io/docs/concepts/configuration/secret/">Secrets</a>,
+	<a href="https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/">Probes</a>,
+	<a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">Resources</a>,
+	<a href="https://kubernetes.io/docs/concepts/services-networking/service/">Services</a>,
+	<a href="https://kubernetes.io/docs/concepts/workloads/controllers/job/">Jobs</a>,
+	<a href="https://github.com/cncf/curriculum">CKAD curriculum</a>.
+	Your answers stay in this browser only.
+</footer>
+</main>
+
+<script>
+const TOPICS = [
+	{
+		label: 'Pods', title: 'Pods and their containers',
+		own: 'What is a Pod, and when do two containers belong in the same one?',
+		items: [
+			{ q: 'Why put two containers in one Pod instead of two Pods?', opts: [
+				{ t: 'They need to share the network namespace or a volume, for example an app and a log-shipping sidecar.', ok: true, why: 'Right. Containers in a Pod share one IP (they reach each other on `localhost`) and can mount the same volumes.' },
+				{ t: 'To scale them separately.', why: 'The opposite: containers in a Pod are scheduled, scaled and replaced together. Things you want to scale separately go in separate Pods.' },
+				{ t: 'To save memory, since they share one container image.', why: 'Each container has its own image. Sharing a Pod saves nothing on images.' } ] },
+			{ q: 'The Pod has an init container that runs database migrations. When does the app container start?', opts: [
+				{ t: 'At the same time; the app retries until the migrations are done.', why: 'That\'s how ordinary containers in a Pod behave, but init containers are different.' },
+				{ t: 'Only once the init container\'s readiness probe passes.', why: 'Classic init containers run to completion and can\'t have readiness probes. A native sidecar (an init container with `restartPolicy: Always`) is the one that keeps running.' },
+				{ t: 'After every init container has run to completion successfully, one after the other.', ok: true, why: 'Right. If an init container fails, the kubelet retries it (per the Pod\'s `restartPolicy`) and the app containers wait.' } ] },
+			{ q: 'You run `kubectl delete pod reports-7c9d8-abcde`. What happens?', opts: [
+				{ t: 'The app has 2 replicas until you scale it back up.', why: 'Nobody needs to scale back up: the desired state still says 3.' },
+				{ t: 'The ReplicaSet notices only 2 Pods match and creates a replacement with a new name.', ok: true, why: 'Right. This is why deleting a Pod is a common way to restart one. The new Pod gets a new name and usually a new IP.' },
+				{ t: 'The Deployment is deleted too, since the Pod belongs to it.', why: 'Ownership goes the other way: deleting the Deployment deletes its ReplicaSets and Pods, not the reverse.' } ] }
+		],
+		more: `<p>A bare Pod (made with <code>kubectl run</code>) is not recreated when it's deleted or its node fails. In practice you almost always run Pods through a controller: a Deployment for stateless apps, a StatefulSet for apps with stable identity and storage, a DaemonSet for one per node, a Job for work that finishes.</p><p>On the exam, generate YAML instead of writing it: <code>kubectl run tmp --image=busybox --dry-run=client -o yaml</code>.</p>`
+	},
+	{
+		label: 'Deployments', title: 'Deployments and rollouts',
+		own: 'What does a Deployment manage, and how does a rolling update replace Pods?',
+		items: [
+			{ q: 'Which of these changes starts a new rollout of the reports Deployment?', opts: [
+				{ t: '`kubectl scale deployment reports --replicas=5`', why: 'Scaling changes `spec.replicas`, which isn\'t part of the Pod template. The existing ReplicaSet just gets more Pods; no new revision.' },
+				{ t: 'Adding an annotation to the Deployment\'s own `metadata`', why: 'The Deployment\'s own metadata isn\'t the Pod template. Only `spec.template` changes trigger a rollout.' },
+				{ t: 'Changing the image to `registry.example/reports:1.3`', ok: true, why: 'Right. Any change to `spec.template` (image, env, labels, probes…) creates a new ReplicaSet and a new revision.' } ] },
+			{ q: 'With the default strategy (RollingUpdate, `maxSurge` 25%, `maxUnavailable` 25%) and 3 replicas, what does a rollout look like?', opts: [
+				{ t: 'All 3 old Pods are stopped, then 3 new ones are started.', why: 'That\'s the `Recreate` strategy, which has downtime.' },
+				{ t: 'New Pods are added and old ones removed a few at a time, so there are never more than 4 and never fewer than 3 ready.', ok: true, why: 'Right. 25% of 3 rounds up to 1 for surge and down to 0 for unavailable, so it adds one new Pod, waits for it to be ready, then removes an old one.' },
+				{ t: 'The new version gets 25% of the traffic until you promote it.', why: 'That\'s a canary, which a plain Deployment doesn\'t do. A rolling update replaces Pods; traffic follows whichever Pods are ready.' } ] },
+			{ q: 'Version 1.3 is broken. What gets you back to 1.2 fastest?', opts: [
+				{ t: '`kubectl rollout undo deployment/reports`', ok: true, why: 'Right. It rolls the Pod template back to the previous revision, which is itself a new rollout. `kubectl rollout history` lists the revisions.' },
+				{ t: '`kubectl delete pods -l app=reports`', why: 'The ReplicaSet recreates them from the current template, which still says 1.3.' },
+				{ t: '`kubectl rollout restart deployment/reports`', why: 'Restart replaces the Pods with the same template, so you get fresh 1.3 Pods.' } ] },
+			{ q: 'You try to change the Deployment\'s `spec.selector` to `app: reports-v2` and the API server refuses. Why?', opts: [
+				{ t: 'Selectors can only contain one label.', why: 'Selectors can match several labels, and use expressions too.' },
+				{ t: 'You need to scale to 0 before you can change it.', why: 'Scaling doesn\'t help: the field can\'t be changed at all.' },
+				{ t: 'In `apps/v1` a Deployment\'s selector is immutable once it\'s created.', ok: true, why: 'Right. Changing it would orphan the existing Pods. To change it, create a new Deployment. The selector must also match the template\'s labels.' } ] }
+		],
+		more: `<p>A Deployment manages ReplicaSets, and each ReplicaSet manages Pods. Every rollout makes a new ReplicaSet and scales the old one down; old ReplicaSets are kept (scaled to 0) so you can roll back, up to <code>revisionHistoryLimit</code>.</p><p>Useful commands: <code>kubectl set image deployment/reports app=registry.example/reports:1.3</code>, <code>kubectl rollout status</code>, <code>kubectl rollout history</code>, <code>kubectl rollout undo --to-revision=2</code>.</p>`
+	},
+	{
+		label: 'Configuration', title: 'ConfigMaps and Secrets',
+		own: 'How does configuration get into a container, and what changes when you update it?',
+		items: [
+			{ q: 'You change a value in `reports-config`. The app reads it from an environment variable (via `envFrom`). When does the app see the new value?', opts: [
+				{ t: 'Within about a minute, when the kubelet syncs.', why: 'That\'s for ConfigMaps mounted as volumes (and not via `subPath`). Environment variables are fixed when the container starts.' },
+				{ t: 'Only when the Pods are recreated, for example with `kubectl rollout restart`.', ok: true, why: 'Right. Changing a ConfigMap doesn\'t touch the Pod template, so no rollout happens by itself.' },
+				{ t: 'Immediately: environment variables are read live from the API server.', why: 'Environment variables are copied into the process when it starts. Nothing updates them later.' } ] },
+			{ q: 'How well does a Secret protect the database password by default?', opts: [
+				{ t: 'It\'s only base64-encoded. Protection comes from RBAC on who can read Secrets, and from turning on encryption at rest for etcd.', ok: true, why: 'Right. Anyone who can `get` the Secret, or create a Pod that mounts it, can read the password.' },
+				{ t: 'It\'s encrypted with the cluster\'s key, so only the Pod can read it.', why: 'Not by default. The value is base64-encoded, which anyone can decode.' },
+				{ t: 'It\'s hashed, so the app compares it rather than reading it.', why: 'The app needs the actual password to log in, so it can\'t be hashed.' } ] },
+			{ q: 'The Secret `reports-db` doesn\'t exist yet when the Pods are created. What happens?', opts: [
+				{ t: 'The Pods start with `DB_PASSWORD` empty.', why: 'Only if the reference is marked `optional: true`. By default a missing Secret is an error.' },
+				{ t: 'The API server rejects the Deployment.', why: 'The API server doesn\'t check references to other objects. The problem shows up when the kubelet starts the container.' },
+				{ t: 'The Pods stay in `CreateContainerConfigError` until the Secret exists.', ok: true, why: 'Right. `kubectl describe pod` shows the missing Secret in the events, and the kubelet keeps retrying.' } ] }
+		],
+		more: `<p>Create them imperatively: <code>kubectl create configmap reports-config --from-literal=LOG_LEVEL=info</code> and <code>kubectl create secret generic reports-db --from-literal=password=s3cr3t</code>. Use <code>env.valueFrom</code> for single keys, <code>envFrom</code> for all keys, or a volume to get files.</p><p>Since a ConfigMap change doesn't roll the Deployment, many teams put a hash of the config in a Pod template annotation, so every change triggers a rollout.</p>`
+	},
+	{
+		label: 'Probes', title: 'Liveness, readiness and startup probes',
+		own: 'What does each kind of probe do when it fails?',
+		items: [
+			{ q: 'The readiness probe on one Pod starts failing because the database is slow. What happens?', opts: [
+				{ t: 'The kubelet restarts the container.', why: 'That\'s what a failing liveness probe does. A failing readiness probe never restarts anything.' },
+				{ t: 'The Deployment replaces the Pod with a new one.', why: 'Controllers don\'t replace Pods for being unready. They only count them as unavailable, which pauses a rollout.' },
+				{ t: 'The Pod is taken out of the Service\'s endpoints and gets no traffic until the probe passes again.', ok: true, why: 'Right. The container keeps running, so it can recover without losing its state.' } ] },
+			{ q: 'The liveness probe also checks the database. The database goes down for 5 minutes. What\'s the problem?', opts: [
+				{ t: 'Every Pod fails liveness at once and keeps getting restarted, which can\'t fix the database and makes recovery slower.', ok: true, why: 'Right. Check dependencies in readiness at most, and keep liveness to the process itself.' },
+				{ t: 'There isn\'t one; that\'s what liveness probes are for.', why: 'Liveness should answer "is this process stuck?", not "is everything it depends on up?".' },
+				{ t: 'The Pods are evicted to another node.', why: 'Probes never move Pods. Failing liveness restarts the container in place.' } ] },
+			{ q: 'The app needs up to 2 minutes to start, and the liveness probe kills it before it\'s up. What\'s the cleanest fix?', opts: [
+				{ t: 'Remove the liveness probe.', why: 'Then a deadlocked process is never restarted.' },
+				{ t: 'Add a startup probe: liveness and readiness are held off until it succeeds.', ok: true, why: 'Right. For example `failureThreshold: 24` with `periodSeconds: 5` allows 2 minutes, and liveness can stay strict afterwards.' },
+				{ t: 'Set `restartPolicy: Never` on the Pod.', why: 'Deployments only allow `Always`. And it wouldn\'t make the probe wait.' } ] }
+		],
+		more: `<p>Probes are run by the kubelet on the node, as <code>httpGet</code>, <code>tcpSocket</code>, <code>grpc</code> or <code>exec</code>. Tune them with <code>initialDelaySeconds</code>, <code>periodSeconds</code>, <code>timeoutSeconds</code> and <code>failureThreshold</code>.</p><p>Readiness also gates rollouts: a new Pod only counts as available once it's ready, so a version that never becomes ready stops the rollout instead of replacing all the old Pods.</p>`
+	},
+	{
+		label: 'Resources', title: 'Requests and limits',
+		own: 'What do requests and limits each do, and what happens when a container goes over its limit?',
+		items: [
+			{ q: 'What is the reports container\'s `cpu: 250m` request used for?', opts: [
+				{ t: 'It caps the container at a quarter of a core.', why: 'That would be a CPU limit, and this container has none.' },
+				{ t: 'The scheduler only puts the Pod on a node with 250m of CPU not yet requested by other Pods, and it sets the container\'s share when CPU is contended.', ok: true, why: 'Right. Requests are a reservation for scheduling and a weight under load. The container can use more CPU when the node has it free.' },
+				{ t: 'Nothing until the HorizontalPodAutoscaler is installed.', why: 'The scheduler always uses requests. An HPA also uses them to work out utilization percentages, but it isn\'t needed for the request to matter.' } ] },
+			{ q: 'The app leaks memory and goes past its 512Mi memory limit. What happens?', opts: [
+				{ t: 'It\'s slowed down until it uses less.', why: 'That\'s what happens to CPU over its limit (throttling). Memory can\'t be throttled.' },
+				{ t: 'The Pod is moved to a node with more memory.', why: 'Kubernetes doesn\'t move running Pods. The container is killed and restarted in place.' },
+				{ t: 'The container is killed (`OOMKilled`) and restarted.', ok: true, why: 'Right. `kubectl describe pod` shows the last state as `OOMKilled`, exit code 137, and the restart count goes up.' } ] },
+			{ q: 'A Pod sets only `limits: { cpu: 1, memory: 1Gi }` and no requests. What are its requests?', opts: [
+				{ t: 'The same as the limits, which makes the Pod\'s QoS class Guaranteed.', ok: true, why: 'Right. Guaranteed means requests equal limits for CPU and memory in every container. Such Pods are the last to be evicted when a node runs low on memory.' },
+				{ t: 'Zero, so it can land on any node.', why: 'When only a limit is set, Kubernetes copies it into the request.' },
+				{ t: 'Whatever the namespace\'s ResourceQuota says.', why: 'A ResourceQuota caps totals; it doesn\'t fill in values. A LimitRange can set defaults, but here the limit already decides it.' } ] }
+		],
+		more: `<p>QoS classes: <strong>Guaranteed</strong> (requests = limits for CPU and memory in every container), <strong>Burstable</strong> (some requests or limits set, like the reports app), <strong>BestEffort</strong> (none at all, evicted first).</p><p>A namespace can have a <code>LimitRange</code> (defaults and min/max per container) and a <code>ResourceQuota</code> (totals per namespace). With a quota on CPU or memory, every Pod must set requests or limits, or it's rejected.</p>`
+	},
+	{
+		label: 'Services', title: 'Services and DNS',
+		own: 'How does a request to the reports Service reach a Pod?',
+		items: [
+			{ q: 'The Service has `port: 80` and `targetPort: 8080`. What does each mean?', opts: [
+				{ t: 'Clients connect to the Service on 80; traffic is forwarded to 8080 on the selected Pods.', ok: true, why: 'Right. `targetPort` can also be a named port from the container spec, so the number can change without touching the Service.' },
+				{ t: 'The Pods listen on 80 and the node on 8080.', why: 'Opening a port on every node is a NodePort Service, with ports from 30000 to 32767 by default.' },
+				{ t: 'Port 80 is for HTTP and 8080 for health checks.', why: 'A Service just forwards ports. Probes go from the kubelet straight to the container.' } ] },
+			{ q: 'A Pod in another namespace, `billing`, needs to call the reports Service. Which name works?', opts: [
+				{ t: '`reports`', why: 'A bare name is looked up in the caller\'s own namespace, so it would find `billing`\'s reports, if any.' },
+				{ t: 'The Service\'s ClusterIP; Services in other namespaces have no DNS name.', why: 'Every Service gets a DNS name that works from any namespace (unless a NetworkPolicy blocks the traffic).' },
+				{ t: '`reports.shop` or `reports.shop.svc.cluster.local`', ok: true, why: 'Right. Service DNS names are `<service>.<namespace>.svc.<cluster domain>`, and the short forms work through the Pod\'s DNS search list.' } ] },
+			{ q: 'Requests to the Service time out. The Pods are running and ready, and `kubectl get endpoints reports` shows no addresses. What\'s the most likely cause?', opts: [
+				{ t: 'The Pods\' image is broken.', why: 'Then the Pods wouldn\'t be ready. Ready Pods with no endpoints point at the selector.' },
+				{ t: 'The Service\'s selector doesn\'t match the Pods\' labels, for example a typo like `app: report`.', ok: true, why: 'Right. Compare `kubectl get svc reports -o wide` with `kubectl get pods --show-labels`.' },
+				{ t: 'The cluster DNS is down.', why: 'DNS problems make the name fail to resolve. They don\'t empty the endpoints.' } ] }
+		],
+		more: `<p>Types: <strong>ClusterIP</strong> (default, inside the cluster), <strong>NodePort</strong> (also a port on every node), <strong>LoadBalancer</strong> (also an external load balancer from the cloud provider), <strong>ExternalName</strong> (a DNS alias). A <strong>headless</strong> Service (<code>clusterIP: None</code>) returns the Pod IPs directly from DNS.</p><p>Quick way to make one: <code>kubectl expose deployment reports --port=80 --target-port=8080</code>. To test from inside: <code>kubectl run tmp --rm -it --image=busybox -- wget -qO- reports.shop</code>.</p>`
+	},
+	{
+		label: 'Jobs', title: 'Jobs and CronJobs',
+		own: 'How is a Job different from a Deployment, and what does a CronJob add?',
+		items: [
+			{ q: 'Which `restartPolicy` can a Job\'s Pod template use?', opts: [
+				{ t: '`Always`, like every Pod.', why: 'A Job\'s Pods must finish, so `Always` isn\'t allowed.' },
+				{ t: 'Any; the Job ignores it.', why: 'The API server rejects a Job whose template says `Always`.' },
+				{ t: '`OnFailure` or `Never`.', ok: true, why: 'Right. With `OnFailure` the kubelet restarts the container in the same Pod; with `Never` the Job controller creates a new Pod for each retry.' } ] },
+			{ q: 'The cleanup run fails every time. When does the Job give up?', opts: [
+				{ t: 'Never: it retries until it succeeds.', why: 'Jobs have a retry limit, so a broken Job doesn\'t run forever.' },
+				{ t: 'After `backoffLimit` failed retries (6 by default), with exponentially growing delays, and then it\'s marked Failed.', ok: true, why: 'Right. `activeDeadlineSeconds` is the other limit: it fails the Job after a set time, however many retries are left.' },
+				{ t: 'After the first failure.', why: 'Only if you set `backoffLimit: 0`.' } ] },
+			{ q: 'A cleanup run takes longer than a day, so the next night\'s run would start while it\'s still going. Which setting skips the new run instead?', opts: [
+				{ t: '`concurrencyPolicy: Forbid`', ok: true, why: 'Right. `Allow` (the default) runs both at once, and `Replace` stops the running one and starts the new one.' },
+				{ t: '`parallelism: 1`', why: '`parallelism` is about Pods inside one Job. It doesn\'t stop the CronJob from creating a second Job.' },
+				{ t: '`suspend: true`', why: 'That stops all future runs until you set it back to false.' } ] }
+		],
+		more: `<p>For batch work, <code>completions</code> says how many successful Pods the Job needs, and <code>parallelism</code> how many run at once. <code>ttlSecondsAfterFinished</code> cleans up finished Jobs.</p><p>A CronJob's <code>schedule</code> uses cron syntax (<code>0 2 * * *</code> for 02:00 daily), in the controller manager's time zone unless you set <code>timeZone</code>. Make them quickly with <code>kubectl create cronjob reports-cleanup --image=busybox --schedule="0 2 * * *" -- /bin/sh -c "…"</code>, and test one now with <code>kubectl create job test --from=cronjob/reports-cleanup</code>.</p>`
+	},
+	{
+		label: 'Putting it together', title: 'From apply to traffic, and when it goes wrong',
+		own: 'What happens between `kubectl apply` and the first request reaching a new Pod?',
+		items: [
+			{ q: 'Put these steps in order, from `kubectl apply -f deployment.yaml` to the first request reaching a new Pod.', steps: [
+				{ t: 'The API server validates the Deployment and stores it in etcd.', why: 'Everything starts with the API server. Nothing else talks to etcd.' },
+				{ t: 'The Deployment controller sees the new Deployment and creates a ReplicaSet.', why: 'Controllers watch the API server and act on changes.' },
+				{ t: 'The ReplicaSet controller creates three Pod objects with no node assigned.', why: 'At this point the Pods are only records in the API server, in phase `Pending`.' },
+				{ t: 'The scheduler picks a node for each Pod, based on requests and constraints, and binds it.', why: 'The scheduler only decides where. It doesn\'t start anything.' },
+				{ t: 'The kubelet on that node pulls the image and starts the containers, init containers first.', why: 'The kubelet watches for Pods bound to its node.' },
+				{ t: 'The readiness probe passes and the Pod is marked Ready.', why: 'Until then, it gets no traffic.' },
+				{ t: 'The Pod\'s IP is added to the Service\'s endpoints, and requests start to reach it.', why: 'The EndpointSlice controller adds ready Pods that match the Service\'s selector.' } ] },
+			{ q: 'A Pod is in `CrashLoopBackOff`. What do you look at first?', opts: [
+				{ t: '`kubectl logs reports-7c9d8-abcde --previous`', ok: true, why: 'Right. The container keeps exiting, so the useful output is in the log of the run that crashed. `kubectl describe pod` adds the exit code and reason.' },
+				{ t: 'The scheduler\'s logs.', why: 'The Pod was scheduled and its container started; scheduling isn\'t the problem.' },
+				{ t: 'The node\'s disk space.', why: 'Possible, but rare. The app\'s own output almost always says why it exits.' } ] },
+			{ q: 'A new Pod stays `Pending`, and `kubectl describe pod` shows `0/3 nodes are available: 3 Insufficient cpu`. What does that mean?', opts: [
+				{ t: 'The nodes\' CPUs are busy right now.', why: 'The scheduler doesn\'t look at current usage, only at requests.' },
+				{ t: 'The image is too big for the nodes.', why: 'Image problems show up later, as `ErrImagePull` or `ImagePullBackOff`, once a node has been chosen.' },
+				{ t: 'No node has enough unrequested CPU for the Pod\'s CPU request.', ok: true, why: 'Right. Lower the request, free up requests elsewhere, or add nodes (a cluster autoscaler does that by itself).' } ] }
+		],
+		more: `<p>A quick triage path: <code>kubectl get pods</code> for the status, <code>kubectl describe pod</code> for events and the last state, <code>kubectl logs</code> (with <code>--previous</code> or <code>-c container</code>) for the app's output, <code>kubectl get events --sort-by=.lastTimestamp</code> for the namespace, and <code>kubectl exec -it pod -- sh</code> to look around inside.</p><p>Common statuses: <code>Pending</code> (not scheduled, or waiting for volumes), <code>ImagePullBackOff</code> (wrong image name, tag or credentials), <code>CreateContainerConfigError</code> (missing ConfigMap or Secret), <code>CrashLoopBackOff</code> (starts, then exits), <code>OOMKilled</code> (over the memory limit).</p>`
+	}
+];
+const STORE = 'k8s-quiz-ckad-v1';
+</script>
+<script src="quiz.js"></script>
+</body>
+</html>
