@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kubectl Commands Quiz</title>
+<meta name="description" content="Multiple-choice quiz on kubectl commands for the CKAD: generating YAML, scaling, changing images, env and resources without kubectl edit, rollouts, reading output, debugging and contexts.">
+<script>try { const t = localStorage.getItem('k8s-quiz-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+<main>
+<nav class="quizzes" id="quizzes" aria-label="Quizzes"></nav>
+<h1>kubectl commands: a quiz</h1>
+<p class="lede">The one-line commands that save you from opening an editor: making objects, changing a running Deployment, reading output, debugging and switching contexts, in 7 topics and 23 questions. The wrong answers are common mix-ups, and each one explains why it's wrong. Your first pick counts.</p>
+
+<section class="setup">
+	<div class="part">
+		<h2>The scenario</h2>
+		<p>The same <strong>reports</strong> app as in the CKAD core quiz, in the namespace <code>shop</code>: a Deployment <code>reports</code> with one container named <code>app</code>, image <code>registry.example/reports:1.2</code>, and a Service <code>reports</code> on port 80.</p>
+		<ul class="facts">
+			<li><code>kubectl edit</code> always works, but it opens an editor on the whole object. For the common changes there's a command that does just that change, which is faster and harder to get wrong.</li>
+			<li>On the exam you get a terminal and the Kubernetes docs, and time is the hard part. Every task names the <strong>context</strong> to use; switching to it first is part of the answer.</li>
+		</ul>
+	</div>
+	<div class="part">
+		<h3>The shapes of a command</h3>
+		<div style="overflow-x:auto"><table style="min-width:560px"><thead><tr><th>Pattern</th><th>Example</th></tr></thead><tbody>
+		<tr><td><code>kubectl &lt;verb&gt; &lt;type&gt; &lt;name&gt;</code></td><td><code>kubectl get deployment reports</code></td></tr>
+		<tr><td><code>kubectl &lt;verb&gt; &lt;type&gt;/&lt;name&gt;</code></td><td><code>kubectl rollout status deploy/reports</code></td></tr>
+		<tr><td><code>kubectl create &lt;type&gt; &lt;name&gt; [flags]</code></td><td><code>kubectl create deployment reports --image=…</code></td></tr>
+		<tr><td><code>kubectl set &lt;what&gt; &lt;type&gt; &lt;name&gt; …</code></td><td><code>kubectl set image deploy/reports app=…</code></td></tr>
+		<tr><td><code>… -- &lt;command&gt;</code></td><td><code>kubectl exec -it pod-x -- sh</code>: everything after <code>--</code> goes to the container</td></tr></tbody></table></div>
+		<p class="cap">Short names save typing: <code>po</code> (pods), <code>deploy</code>, <code>svc</code>, <code>cm</code> (configmaps), <code>ns</code>, <code>sa</code>, <code>cj</code> (cronjobs), <code>pvc</code>, <code>netpol</code>. <code>kubectl api-resources</code> lists them all.</p>
+	</div>
+</section>
+
+<div class="score" aria-live="polite">
+	<span id="progress">0 / 23 answered</span>
+	<div class="bar" aria-hidden="true"><span id="b-good" style="background:var(--good)"></span><span id="b-miss" style="background:var(--miss)"></span></div>
+	<span class="pill good" id="n-good">0 right</span>
+	<span class="pill miss" id="n-miss">0 wrong</span>
+	<button id="reset" class="ctl" type="button">Reset</button>
+</div>
+
+<div id="topics"></div>
+
+<footer>
+	References: <a href="https://kubernetes.io/docs/reference/kubectl/quick-reference/">kubectl quick reference</a>,
+	<a href="https://kubernetes.io/docs/reference/kubectl/generated/">kubectl command reference</a>,
+	<a href="https://kubernetes.io/docs/reference/kubectl/jsonpath/">JSONPath support</a>,
+	<a href="https://github.com/cncf/curriculum">CKAD curriculum</a>.
+	Your answers stay in this browser only.
+</footer>
+</main>
+
+<script>
+const TOPICS = [
+	{
+		label: 'Making things', title: 'Create objects without writing YAML',
+		own: 'Which objects can you create with a single command, and how do you get YAML to start from when there\'s no flag for what you need?',
+		items: [
+			{ q: 'Which command creates the reports Deployment with 3 replicas?', opts: [
+				{ t: '`kubectl run reports --image=registry.example/reports:1.2 --replicas=3`', why: '`kubectl run` creates a single Pod (it used to make Deployments, long ago). It has no `--replicas` flag now.' },
+				{ t: '`kubectl create deployment reports --image=registry.example/reports:1.2 --replicas=3`', ok: true, why: 'Right. It also takes `--port=8080`. The container is named after the image (`reports`), not `app`; edit the YAML if the name matters.' },
+				{ t: '`kubectl apply deployment reports --image=registry.example/reports:1.2 --replicas=3`', why: '`kubectl apply` only takes files (`-f`) or kustomizations (`-k`). It has no per-type form.' } ] },
+			{ q: 'You need the Deployment with a readiness probe, and `kubectl create deployment` has no flag for probes. What\'s the fastest way?', opts: [
+				{ t: 'Write the whole manifest by hand from the docs.', why: 'That works, but it\'s slow and easy to get the indentation wrong. Let kubectl write the skeleton.' },
+				{ t: 'Create it, then use `kubectl set probe`.', why: 'There\'s no `set probe`. The `set` subcommands are `image`, `env`, `resources`, `selector`, `serviceaccount` and `subject`.' },
+				{ t: '`kubectl create deployment reports --image=… --dry-run=client -o yaml > d.yaml`, add the probe, then `kubectl apply -f d.yaml`.', ok: true, why: 'Right. `--dry-run=client` builds the object without sending it, and `-o yaml` prints it. Many people define `export do="--dry-run=client -o yaml"` so it\'s just `$do`.' } ] },
+			{ q: 'Which command makes a Service for the reports Deployment, on port 80, sending traffic to 8080?', opts: [
+				{ t: '`kubectl expose deployment reports --port=80 --target-port=8080`', ok: true, why: 'Right. `expose` copies the Deployment\'s selector into the Service, so the labels match. Add `--type=NodePort` for a NodePort.' },
+				{ t: '`kubectl create service reports --port=80:8080`', why: '`create service` needs a type (`kubectl create service clusterip reports --tcp=80:8080`), and it sets the selector to `app=reports`, which only works if the Pods use that label.' },
+				{ t: '`kubectl port-forward deployment/reports 80:8080`', why: 'That forwards a port from your machine to one Pod while the command runs. It doesn\'t create a Service.' } ] },
+			{ q: 'Which command creates a Secret with the database password?', opts: [
+				{ t: '`kubectl create secret reports-db --password=s3cr3t`', why: 'Secrets need a type first (`generic`, `tls` or `docker-registry`), and keys come from `--from-literal`, `--from-file` or `--from-env-file`.' },
+				{ t: '`kubectl create secret generic reports-db --from-literal=password=s3cr3t`', ok: true, why: 'Right. kubectl base64-encodes the value for you. ConfigMaps work the same way: `kubectl create configmap reports-config --from-literal=LOG_LEVEL=info`.' },
+				{ t: '`kubectl create secret generic reports-db --from-literal=password=$(echo s3cr3t | base64)`', why: 'kubectl encodes it for you, so this stores the base64 text, encoded a second time. The app would get the base64 string as its password.' } ] }
+		],
+		more: `<p>Other one-liners: <code>kubectl run tmp --image=busybox --restart=Never -- sleep 3600</code> (a Pod), <code>kubectl create job once --image=busybox -- echo hi</code>, <code>kubectl create cronjob reports-cleanup --image=busybox --schedule="0 2 * * *" -- /bin/sh -c "…"</code>, <code>kubectl create serviceaccount reports</code>, <code>kubectl create role</code> and <code>kubectl create rolebinding</code>, <code>kubectl create ingress</code>, <code>kubectl create quota</code>.</p><p><code>kubectl run nginx --image=nginx --port=80 --expose</code> makes a Pod and a matching Service in one go.</p>`
+	},
+	{
+		label: 'Changing things', title: 'Change a running Deployment without kubectl edit',
+		own: 'Which commands change one thing on a Deployment, and which of them start a rollout?',
+		items: [
+			{ q: 'You want 5 reports Pods instead of 3. Which command does just that?', opts: [
+				{ t: '`kubectl set replicas deployment/reports 5`', why: 'There\'s no `set replicas`. Scaling has its own verb.' },
+				{ t: '`kubectl rollout scale deployment/reports --replicas=5`', why: '`rollout` is for revisions (`status`, `history`, `undo`, `restart`, `pause`, `resume`). Scaling isn\'t a rollout.' },
+				{ t: '`kubectl scale deployment reports --replicas=5`', ok: true, why: 'Right. It doesn\'t change the Pod template, so there\'s no new rollout. Note that the next `kubectl apply` of a file that says `replicas: 3` sets it back.' } ] },
+			{ q: 'Which command moves the app to `registry.example/reports:1.3`?', opts: [
+				{ t: '`kubectl set image deployment/reports app=registry.example/reports:1.3`', ok: true, why: 'Right. The form is `<container>=<image>`, so you need the container name (`app` here). It changes the Pod template, so it starts a rollout.' },
+				{ t: '`kubectl set image deployment/reports registry.example/reports:1.3`', why: 'kubectl needs to know which container to change, even when there\'s only one: `app=registry.example/reports:1.3`. (`*=` means every container.)' },
+				{ t: '`kubectl rollout image deployment/reports app=registry.example/reports:1.3`', why: 'There\'s no `rollout image`. You change the image with `set image`, and then watch with `rollout status`.' } ] },
+			{ q: 'How do you add `LOG_LEVEL=debug` to the app\'s environment?', opts: [
+				{ t: '`kubectl env deployment/reports LOG_LEVEL=debug`', why: 'There\'s no top-level `env` verb. It\'s one of the `set` subcommands.' },
+				{ t: '`kubectl set env deployment/reports LOG_LEVEL=debug`', ok: true, why: 'Right. `LOG_LEVEL-` removes it, `--list` shows the current variables, and `--from=configmap/reports-config` adds all keys of a ConfigMap. It starts a rollout.' },
+				{ t: '`kubectl exec deploy/reports -- export LOG_LEVEL=debug`', why: 'That would only affect a throwaway shell in one Pod (and `export` isn\'t even a program). Environment variables come from the Pod template.' } ] },
+			{ q: 'How do you give the `app` container a 512Mi memory limit and a 250m CPU request?', opts: [
+				{ t: '`kubectl scale deployment reports --memory=512Mi --cpu=250m`', why: '`scale` only changes the number of replicas.' },
+				{ t: '`kubectl set limits deployment/reports memory=512Mi cpu=250m`', why: 'There\'s no `set limits`, and this wouldn\'t say which values are requests and which are limits.' },
+				{ t: '`kubectl set resources deployment/reports -c app --limits=memory=512Mi --requests=cpu=250m`', ok: true, why: 'Right. `-c` picks the container; without it, every container gets the values.' } ] },
+			{ q: 'You need to add a label to a running Pod and change one it already has. Which commands?', opts: [
+				{ t: '`kubectl label pod reports-x tier=web`, then `kubectl label pod reports-x tier=api --overwrite`', ok: true, why: 'Right. Changing an existing label needs `--overwrite`; `tier-` removes it. `kubectl annotate` works the same way for annotations.' },
+				{ t: '`kubectl set label pod reports-x tier=web`', why: 'There\'s no `set label`. Labels have their own verb.' },
+				{ t: '`kubectl label pod reports-x tier=web`, which replaces an existing value too', why: 'Without `--overwrite`, kubectl refuses to change a label that already has a value.' } ] }
+		],
+		more: `<p>For anything else, <code>kubectl patch</code> changes specific fields: <code>kubectl patch deployment reports -p '{"spec":{"revisionHistoryLimit":5}}'</code>. And <code>kubectl edit</code> is still fine when you need to change several things at once.</p><p>Many fields of a running Pod can't be changed. <code>kubectl edit pod</code> then saves your edited copy to a temp file and refuses; <code>kubectl replace --force -f that-file.yaml</code> deletes the Pod and creates it again with your changes.</p>`
+	},
+	{
+		label: 'Rollouts', title: 'Watch, undo and restart rollouts',
+		own: 'Which rollout subcommands do you need during and after a change?',
+		items: [
+			{ q: 'After `kubectl set image`, which command waits until the rollout has finished (or failed)?', opts: [
+				{ t: '`kubectl get deployment reports --watch`', why: 'That prints the Deployment whenever it changes, but you have to read the numbers yourself, and it never ends by itself.' },
+				{ t: '`kubectl rollout status deployment/reports`', ok: true, why: 'Right. It returns when all new Pods are available, or with an error when the rollout exceeds its `progressDeadlineSeconds`, so it\'s useful in scripts too.' },
+				{ t: '`kubectl wait deployment/reports --for=rollout`', why: '`kubectl wait` exists, but `rollout` isn\'t a condition it understands. It waits for conditions such as `--for=condition=Available`.' } ] },
+			{ q: 'You want to go back to revision 2, not just the previous one. Which command?', opts: [
+				{ t: '`kubectl rollout history deployment/reports --revision=2 --apply`', why: '`history` only shows revisions. `--revision=2` on `history` prints that revision\'s Pod template.' },
+				{ t: '`kubectl set revision deployment/reports 2`', why: 'There\'s no `set revision`.' },
+				{ t: '`kubectl rollout undo deployment/reports --to-revision=2`', ok: true, why: 'Right. Without `--to-revision`, `undo` goes back one revision. Check `kubectl rollout history` first to see the numbers.' } ] },
+			{ q: 'You changed the ConfigMap the app reads at startup, and you want every Pod to pick it up, one at a time. Which command?', opts: [
+				{ t: '`kubectl rollout restart deployment/reports`', ok: true, why: 'Right. It sets a timestamp annotation on the Pod template, so a normal rolling update replaces the Pods without downtime.' },
+				{ t: '`kubectl delete pods -l app=reports`', why: 'That replaces them all at once, so the app is down until the new Pods are ready.' },
+				{ t: '`kubectl scale deployment reports --replicas=0`, then back to 3', why: 'That also works, but with downtime in between.' } ] }
+		],
+		more: `<p><code>kubectl rollout pause deployment/reports</code> lets you make several changes (image, env, resources) without a rollout for each; <code>kubectl rollout resume</code> then rolls them out together.</p><p>The <code>CHANGE-CAUSE</code> column of <code>rollout history</code> shows the <code>kubernetes.io/change-cause</code> annotation. The old <code>--record</code> flag that filled it in is deprecated; set it with <code>kubectl annotate deployment reports kubernetes.io/change-cause="image 1.3"</code>.</p>`
+	},
+	{
+		label: 'Reading', title: 'Find what you need in the output',
+		own: 'How do you get a single value out of kubectl, or filter by label?',
+		items: [
+			{ q: 'Which command lists only the reports Pods, with the node each one runs on?', opts: [
+				{ t: '`kubectl get pods -l app=reports -o wide`', ok: true, why: 'Right. `-l` filters by label, and `-o wide` adds the IP and node. `--show-labels` adds a labels column.' },
+				{ t: '`kubectl get pods reports -o wide`', why: 'A name after `pods` means a Pod called exactly `reports`, and Deployment Pods have generated names like `reports-7c9d8-abcde`.' },
+				{ t: '`kubectl describe deployment reports --pods`', why: '`describe` has no `--pods` flag, and it doesn\'t list Pods with their nodes.' } ] },
+			{ q: 'Which command prints just the image of the reports Deployment\'s first container?', opts: [
+				{ t: '`kubectl get deployment reports -o yaml | grep image`', why: 'It works, but it can match more than you want (`imagePullPolicy`, annotations). On the exam it\'s fine; in scripts, ask for the field.' },
+				{ t: '`kubectl get deployment reports --field=image`', why: 'There\'s no `--field` flag. Use `-o jsonpath` or `-o custom-columns`.' },
+				{ t: '`kubectl get deployment reports -o jsonpath=\'{.spec.template.spec.containers[0].image}\'`', ok: true, why: 'Right. JSONPath follows the object\'s structure; `kubectl get … -o yaml` shows you the path. Quote it so the shell leaves the braces alone.' } ] },
+			{ q: 'You don\'t remember which fields go under a Deployment\'s `strategy`. What\'s fastest?', opts: [
+				{ t: '`kubectl describe deployment reports`', why: 'That shows the current values, but not what other fields exist.' },
+				{ t: '`kubectl explain deployment.spec.strategy` (add `--recursive` for the whole tree)', ok: true, why: 'Right. It shows each field\'s type and description from the cluster\'s own API, so it matches your cluster\'s version.' },
+				{ t: '`kubectl get deployment --help`', why: 'That explains the flags of `kubectl get`, not the fields of a Deployment.' } ] }
+		],
+		more: `<p><code>-o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[*].image</code> makes your own table. <code>--sort-by=.metadata.creationTimestamp</code> sorts any list. <code>-A</code> (or <code>--all-namespaces</code>) lists every namespace.</p><p><code>kubectl get all</code> shows Pods, Services, Deployments, ReplicaSets, StatefulSets, Jobs and CronJobs, but not ConfigMaps, Secrets, Ingresses or PVCs.</p>`
+	},
+	{
+		label: 'Debugging', title: 'Logs, exec and temporary Pods',
+		own: 'How do you see what a container printed, get a shell in it, or test from inside the cluster?',
+		items: [
+			{ q: 'A Pod has two containers, `app` and `log-shipper`. Which command follows the app\'s log?', opts: [
+				{ t: '`kubectl logs reports-x/app -f`', why: 'kubectl doesn\'t take `pod/container` like that. The container is a flag.' },
+				{ t: '`kubectl logs -f reports-x -c app`', ok: true, why: 'Right. `-c` picks the container, `-f` follows, `--previous` shows the run before the last restart, and `--tail=50` limits the lines.' },
+				{ t: '`kubectl logs -f reports-x`, which merges all containers', why: 'With more than one container and no `-c`, kubectl uses the default container (or asks you to pick). `--all-containers` merges them.' } ] },
+			{ q: 'Which command opens a shell in the app container?', opts: [
+				{ t: '`kubectl exec -it reports-x -c app -- sh`', ok: true, why: 'Right. `-i` keeps stdin open and `-t` gives you a terminal; everything after `--` is the command. Minimal images may only have `sh`, or no shell at all.' },
+				{ t: '`kubectl exec reports-x sh -it`', why: 'Flags after the command would go to `sh`. Put the flags first and the command after `--`.' },
+				{ t: '`kubectl attach reports-x --shell`', why: '`attach` connects to the main process that is already running; it doesn\'t start a shell, and has no `--shell` flag.' } ] },
+			{ q: 'You want to check from inside the cluster that the reports Service answers, without leaving anything behind. Which command?', opts: [
+				{ t: '`kubectl port-forward svc/reports 8080:80`, then `curl localhost:8080`', why: 'That goes from your machine to one Pod behind the Service; it doesn\'t test the Service\'s cluster DNS name or load balancing. Still handy for a quick look.' },
+				{ t: '`kubectl exec svc/reports -- wget -qO- localhost`', why: '`exec` into a Service picks one of its Pods and calls itself on localhost, which tests nothing about the Service.' },
+				{ t: '`kubectl run tmp --rm -it --restart=Never --image=busybox -- wget -qO- http://reports.shop`', ok: true, why: 'Right. `--rm` deletes the Pod when the command ends. Add `-n` for a different namespace to test cross-namespace access or a NetworkPolicy.' } ] }
+		],
+		more: `<p>More helpers: <code>kubectl logs deploy/reports</code> (one Pod of the Deployment), <code>kubectl logs -l app=reports</code> (all matching Pods, 10 lines each by default), <code>kubectl cp reports-x:/tmp/dump.txt ./dump.txt</code>, <code>kubectl top pod</code> (needs metrics-server), <code>kubectl get events --sort-by=.lastTimestamp</code>, and <code>kubectl debug</code> to add a debugging container to a running Pod.</p>`
+	},
+	{
+		label: 'Contexts', title: 'Namespaces, contexts and permissions',
+		own: 'How do you make sure a command runs against the right cluster and namespace?',
+		items: [
+			{ q: 'You\'ll run many commands in `shop`. How do you stop typing `-n shop` every time?', opts: [
+				{ t: '`kubectl namespace shop`', why: 'There\'s no such verb. The default namespace is part of your context in the kubeconfig.' },
+				{ t: '`kubectl config set-context --current --namespace=shop`', ok: true, why: 'Right. It changes the namespace of the current context; `kubectl config view --minify` shows what\'s set.' },
+				{ t: '`export KUBE_NAMESPACE=shop`', why: 'kubectl doesn\'t read such a variable. Only the kubeconfig and `-n` decide the namespace.' } ] },
+			{ q: 'An exam task starts with "use context `k8s-c2`". What do you run first?', opts: [
+				{ t: '`kubectl config use-context k8s-c2`', ok: true, why: 'Right. Each task may be on a different cluster, and work done in the wrong one scores nothing. Copy the command from the task, run it, then start.' },
+				{ t: '`kubectl config set-context k8s-c2`', why: '`set-context` creates or changes a context entry; it doesn\'t switch to it.' },
+				{ t: '`kubectl --cluster=k8s-c2 get pods`', why: 'A context is cluster + user + namespace. `--cluster` only swaps the cluster for one command, possibly with the wrong credentials.' } ] },
+			{ q: 'Can the `reports` service account list Secrets in `shop`? Which command answers that?', opts: [
+				{ t: '`kubectl get secrets -n shop --as=reports`', why: '`--as=reports` impersonates a user called `reports`, not the service account, and it only tells you via an error.' },
+				{ t: '`kubectl describe serviceaccount reports -n shop`', why: 'That shows the service account itself, not what its Roles and bindings allow.' },
+				{ t: '`kubectl auth can-i list secrets -n shop --as=system:serviceaccount:shop:reports`', ok: true, why: 'Right. It answers yes or no. Service accounts are users named `system:serviceaccount:<namespace>:<name>`.' } ] }
+		],
+		more: `<p><code>kubectl config get-contexts</code> lists contexts and marks the current one. <code>kubectl auth can-i --list -n shop</code> lists everything you may do there.</p><p>Exam setup that pays off in the first minute: <code>alias k=kubectl</code> (often already set), <code>export do="--dry-run=client -o yaml"</code> and <code>export now="--force --grace-period=0"</code> for deleting Pods quickly.</p>`
+	},
+	{
+		label: 'Putting it together', title: 'A typical exam task, start to finish',
+		own: 'What\'s your routine for an exam task that asks for a new object?',
+		items: [
+			{ q: 'The task: "In context `k8s-c1`, namespace `shop`, create a Deployment `reports` with image `registry.example/reports:1.2` and a readiness probe on `/ready`." Put the steps in order.', steps: [
+				{ t: 'Run `kubectl config use-context k8s-c1`.', why: 'First, every time: otherwise you work in whatever cluster the last task used.' },
+				{ t: 'Generate the skeleton: `kubectl create deployment reports --image=registry.example/reports:1.2 -n shop $do > reports.yaml`.', why: 'kubectl writes the YAML, so you only add what has no flag.' },
+				{ t: 'Add the `readinessProbe` to the container in `reports.yaml`.', why: 'Copy the probe block from the docs page if you don\'t remember its shape, or check with `kubectl explain`.' },
+				{ t: 'Run `kubectl apply -f reports.yaml`.', why: 'Keeping the file means you can fix and re-apply quickly.' },
+				{ t: 'Check it: `kubectl rollout status deployment/reports -n shop` and `kubectl get pods -n shop`.', why: 'A typo in a probe path makes Pods never ready. Checking takes seconds and catches it.' } ] },
+			{ q: 'Which of these is not a real kubectl command?', opts: [
+				{ t: '`kubectl set serviceaccount deployment reports reports-sa`', why: 'This one is real: it sets `serviceAccountName` in the Pod template.' },
+				{ t: '`kubectl create job test --from=cronjob/reports-cleanup`', why: 'This one is real: it runs a CronJob once, now, which is how you test one.' },
+				{ t: '`kubectl set replicas deployment reports 5`', ok: true, why: 'Right, it doesn\'t exist. Use `kubectl scale deployment reports --replicas=5`.' } ] }
+		],
+		more: `<p>If a command fails with a flag you're not sure about, <code>kubectl &lt;verb&gt; --help</code> lists the flags with examples, and those examples are often exactly the command you need. <code>kubectl create deployment --help</code> is faster than searching the docs.</p>`
+	}
+];
+const STORE = 'k8s-quiz-kubectl-v1';
+</script>
+<script src="quiz.js"></script>
+</body>
+</html>

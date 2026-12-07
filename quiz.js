@@ -1,6 +1,7 @@
 // Shared by every quiz page: the page defines STORE and TOPICS before loading this file.
 const QUIZZES = [
-	{ href: './', file: 'index.html', title: 'CKAD core', store: 'k8s-quiz-ckad-v1' }
+	{ href: './', file: 'index.html', title: 'CKAD core', store: 'k8s-quiz-ckad-v1' },
+	{ href: 'kubectl.html', file: 'kubectl.html', title: 'kubectl commands', store: 'k8s-quiz-kubectl-v1' }
 ];
 const THEME = 'k8s-quiz-theme';
 
