@@ -92,11 +92,11 @@ const TOPICS = [
 		label: 'Pods', title: 'Pods and their containers',
 		own: 'What is a Pod, and when do two containers belong in the same one?',
 		items: [
-			{ q: 'Why put two containers in one Pod instead of two Pods?', opts: [
-				{ t: 'They need to share the network namespace or a volume, for example an app and a log-shipping sidecar.', ok: true, why: 'Right. Containers in a Pod share one IP (they reach each other on `localhost`) and can mount the same volumes.' },
-				{ t: 'To scale them separately.', why: 'The opposite: containers in a Pod are scheduled, scaled and replaced together. Things you want to scale separately go in separate Pods.' },
-				{ t: 'To save memory, since they share one container image.', why: 'Each container has its own image. Sharing a Pod saves nothing on images.' } ] },
-			{ q: 'The Pod has an init container that runs database migrations. When does the app container start?', opts: [
+			{ q: 'The reports app writes log files, and you want a log-shipper container to send them on. Why add it to the reports Pod template instead of giving it its own Deployment?', opts: [
+				{ t: 'It has to read the app\'s log files through a shared volume, and it should live and die with each app Pod.', ok: true, why: 'Right. Containers in a Pod share volumes and one IP (they reach each other on `localhost`), and they\'re scheduled, replaced and scaled together. This pattern is called a sidecar.' },
+				{ t: 'So the log shipper can be scaled separately from the app.', why: 'The opposite: containers in a Pod are scheduled, scaled and replaced together. Things you want to scale separately go in separate Pods.' },
+				{ t: 'To save memory, since both containers then share one image.', why: 'Each container has its own image. Sharing a Pod saves nothing on images.' } ] },
+			{ q: 'You add an init container to the reports Pod template that runs the database migrations. When does the `app` container start?', opts: [
 				{ t: 'At the same time; the app retries until the migrations are done.', why: 'That\'s how ordinary containers in a Pod behave, but init containers are different.' },
 				{ t: 'Only once the init container\'s readiness probe passes.', why: 'Classic init containers run to completion and can\'t have readiness probes. A native sidecar (an init container with `restartPolicy: Always`) is the one that keeps running.' },
 				{ t: 'After every init container has run to completion successfully, one after the other.', ok: true, why: 'Right. If an init container fails, the kubelet retries it (per the Pod\'s `restartPolicy`) and the app containers wait.' } ] },
